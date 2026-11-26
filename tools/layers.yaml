@@ -1,0 +1,39 @@
+# Layer DAG, enforced by tools/lint_layers.py. Each layer owns the directory
+# `path` and may #include from the layers in `allowed_deps` (plus itself and
+# the standard library).
+
+layers:
+  core:
+    path: src/core
+    allowed_deps: []
+  input:
+    path: src/input
+    allowed_deps: [core]
+  world:
+    path: src/world
+    allowed_deps: [core]
+  audio:
+    path: src/audio
+    allowed_deps: [core]
+  graphics:
+    path: src/graphics
+    allowed_deps: [core, world]
+  app:
+    path: src/app
+    allowed_deps: [core, input, world, graphics, audio]
+  platform:
+    path: src/platform
+    allowed_deps: [core, input, app]
+
+# Files allowed to #include "sokol_*.h".
+sokol_allowlist:
+  - "src/graphics/*.c"
+  - "src/graphics/*_internal.h"
+  - "src/platform/*"
+
+# System headers that only the platform shell may include.
+restricted_includes:
+  "<pthread.h>":
+    allowlist: ["src/platform/*"]
+  "<time.h>":
+    allowlist: ["src/platform/*"]

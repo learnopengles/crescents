@@ -1,0 +1,22 @@
+# Build outputs at any depth (web build, generated shader headers, host tests)
+build/
+
+# Texture originals (tools/prepare_textures.py reads them; its output in
+# platforms/web/assets/ is committed)
+/assets/
+
+# Pinned tool binaries; tools/regen_shaders.sh fetches sokol-shdc by checksum
+/tools/bin/
+
+# Editor / OS
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.sw[op]
+
+# Python caches
+__pycache__/
+*.py[cod]

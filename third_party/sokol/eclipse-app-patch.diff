@@ -1,0 +1,108 @@
+--- a/third_party/sokol/sokol_app.h
++++ b/third_party/sokol/sokol_app.h
+@@ -2263,6 +2263,11 @@
+ 
+ /* HTML5: enable or disable the hardwired "Leave Site?" dialog box */
+ SOKOL_APP_API_DECL void sapp_html5_ask_leave_site(bool ask);
++/* ECLIPSE-PATCH BEGIN: with sapp_desc.hdr, choose the WebGPU canvas's tone
++   mapping mode at run time: extended (the default) on an HDR screen,
++   standard on an SDR one. See third_party/sokol/PATCHES.md. */
++SOKOL_APP_API_DECL void sapp_wgpu_set_extended_range(bool extended);
++/* ECLIPSE-PATCH END */
+ /* HTML5: get byte size of a dropped file */
+ SOKOL_APP_API_DECL uint32_t sapp_html5_get_dropped_file_size(int index);
+ /* HTML5: asynchronously load the content of a dropped file */
+@@ -3947,6 +3952,9 @@
+     }
+ }
+ 
++/* ECLIPSE-PATCH BEGIN: the canvas tone mapping mode, see sapp_wgpu_set_extended_range */
++static bool _sapp_wgpu_standard_tone_mapping;
++/* ECLIPSE-PATCH END */
+ _SOKOL_PRIVATE void _sapp_wgpu_create_swapchain(bool called_from_resize) {
+     SOKOL_ASSERT(_sapp.wgpu.instance);
+     SOKOL_ASSERT(_sapp.wgpu.device);
+@@ -3954,6 +3962,21 @@
+     SOKOL_ASSERT(0 == _sapp.wgpu.msaa_view);
+     SOKOL_ASSERT(0 == _sapp.wgpu.depth_stencil_tex);
+     SOKOL_ASSERT(0 == _sapp.wgpu.depth_stencil_view);
++    /* ECLIPSE-PATCH BEGIN: fit the browser canvas and its attachments to the
++       device on wide or high-DPI displays. CSS still fills the window. */
++    #if defined(_SAPP_EMSCRIPTEN)
++        WGPULimits limits = WGPU_LIMITS_INIT;
++        wgpuDeviceGetLimits(_sapp.wgpu.device, &limits);
++        int longest = _sapp.framebuffer_width > _sapp.framebuffer_height ? _sapp.framebuffer_width : _sapp.framebuffer_height;
++        if ((uint32_t)longest > limits.maxTextureDimension2D) {
++            double scale = (double)limits.maxTextureDimension2D / longest;
++            _sapp.dpi_scale *= (float)scale;
++            _sapp.framebuffer_width = _sapp_roundf_gzero((float)(_sapp.framebuffer_width * scale));
++            _sapp.framebuffer_height = _sapp_roundf_gzero((float)(_sapp.framebuffer_height * scale));
++            emscripten_set_canvas_element_size(_sapp.html5_canvas_selector, _sapp.framebuffer_width, _sapp.framebuffer_height);
++        }
++    #endif
++    /* ECLIPSE-PATCH END */
+ 
+     const sapp_pixel_format depth_fmt = _sapp.desc.depth_format;
+     const uint32_t sample_count = (uint32_t)_sapp.desc.sample_count;
+@@ -4019,7 +4042,10 @@
+         surf_conf.nextInChain = &surf_cm.chain;
+         surf_cm.chain.sType = WGPUSType_SurfaceColorManagement;
+         surf_cm.colorSpace = WGPUPredefinedColorSpace_DisplayP3;
+-        surf_cm.toneMappingMode = WGPUToneMappingMode_Extended;
++        /* ECLIPSE-PATCH BEGIN: the mode set by sapp_wgpu_set_extended_range */
++        surf_cm.toneMappingMode = _sapp_wgpu_standard_tone_mapping ? WGPUToneMappingMode_Standard
++                                                                   : WGPUToneMappingMode_Extended;
++        /* ECLIPSE-PATCH END */
+     }
+     wgpuSurfaceConfigure(_sapp.wgpu.surface, &surf_conf);
+ 
+@@ -4114,6 +4140,11 @@
+         case WGPUSurfaceGetCurrentTextureStatus_Error:
+         default:
+             _SAPP_ERROR(WGPU_SWAPCHAIN_GETCURRENTTEXTURE_FAILED);
++            /* ECLIPSE-PATCH BEGIN: the browser has no texture when acquisition fails. */
++            #if defined(_SAPP_EMSCRIPTEN)
++                return false;
++            #endif
++            /* ECLIPSE-PATCH END */
+             break;
+     }
+     if (_sapp.wgpu.surface_format == _sapp.wgpu.swapchain_view_format) {
+@@ -4137,8 +4168,21 @@
+     if (_sapp.wgpu.surface) {
+         _sapp_wgpu_discard_swapchain(true);
+         _sapp_wgpu_create_swapchain(true);
++    }
++}
++/* ECLIPSE-PATCH BEGIN: reconfigure the canvas with the new tone mapping mode
++   the way a resize does (call between frames). May be called before start;
++   the first configuration then uses it. */
++SOKOL_API_IMPL void sapp_wgpu_set_extended_range(bool extended) {
++    if (_sapp_wgpu_standard_tone_mapping == !extended) {
++        return;
++    }
++    _sapp_wgpu_standard_tone_mapping = !extended;
++    if (_sapp.desc.hdr) {
++        _sapp_wgpu_swapchain_size_changed();
+     }
+ }
++/* ECLIPSE-PATCH END */
+ 
+ _SOKOL_PRIVATE void _sapp_wgpu_device_lost_cb(const WGPUDevice* dev, WGPUDeviceLostReason reason, WGPUStringView msg, void* ud1, void* ud2) {
+     _SOKOL_UNUSED(dev); _SOKOL_UNUSED(reason); _SOKOL_UNUSED(ud1); _SOKOL_UNUSED(ud2);
+@@ -4245,7 +4289,15 @@
+     if (wgpuAdapterHasFeature(_sapp.wgpu.adapter, WGPUFeatureName_TextureFormatsTier2)) {
+         SOKOL_ASSERT(cur_feature_index < _SAPP_WGPU_MAX_REQUESTED_FEATURES);
+         requiredFeatures[cur_feature_index++] = WGPUFeatureName_TextureFormatsTier2;
++    }
++    /* ECLIPSE-PATCH BEGIN: request timers for the debug page */
++    #if defined(ECLIPSE_GPU_TIMER)
++    if (gpu_timer_request_feature(_sapp.wgpu.adapter)) {
++        SOKOL_ASSERT(cur_feature_index < _SAPP_WGPU_MAX_REQUESTED_FEATURES);
++        requiredFeatures[cur_feature_index++] = WGPUFeatureName_TimestampQuery;
+     }
++    #endif
++    /* ECLIPSE-PATCH END */
+     #undef _SAPP_WGPU_MAX_REQUESTED_FEATURES
+ 
+     WGPULimits adapterLimits = WGPU_LIMITS_INIT;

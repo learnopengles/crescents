@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crescents</title>
+<!-- Sharing. The image's address is relative here; `make dist SITE_URL=...` writes it, and og:url,
+     absolute in the published copy, as social sites need (platforms/web/Makefile). -->
+<meta name="description" content="A garden under a total solar eclipse, where the cherry tree’s shadow turns into crescents.">
+<meta name="theme-color" content="#bdb9b5">
+<meta property="og:title" content="Crescents">
+<meta property="og:description" content="A garden under a total solar eclipse, where the cherry tree’s shadow turns into crescents.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="poster.jpg">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="A small square garden on a grey ground, seen from above: a cherry tree in blossom, a stone path, a bench, shrubs and two boulders.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="poster.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%23bdb9b5'/%3E%3Ccircle cx='15' cy='15' r='11' fill='none' stroke='%2324211d' stroke-width='1.5'/%3E%3Ccircle cx='18.6' cy='13.2' r='10.4' fill='%2324211d'/%3E%3C/svg%3E">
+<!-- Home screen: tools/make_icons.py draws the icons. -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<noscript><style>#loading { display: none; }
+  .nojs { margin: 0; font: 400 15px/1.4 var(--sans); letter-spacing: 0.04em; max-width: 30em; }</style></noscript>
+<style>
+  /* Two inks. On the title, sumi on the scene's own grey backdrop; in the garden, paper-white
+     on a smoked glass that stays legible over the noon lawn and over totality alike. One accent,
+     the pale gold of the sun, only where something can be dragged. */
+  :root {
+    --backdrop: #bdb9b5;
+    --sumi: #24211d;
+    --paper: #f1ece3;
+    --paper-dim: rgba(241, 236, 227, 0.66);
+    --hair: rgba(255, 255, 255, 0.16);
+    --glass: rgba(17, 17, 19, 0.56);
+    --sun: #ecd3a0;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Hoefler Text", Georgia, serif;
+    --top: max(14px, env(safe-area-inset-top));
+    --right: max(14px, env(safe-area-inset-right));
+    --bottom: max(14px, env(safe-area-inset-bottom));
+    --left: max(14px, env(safe-area-inset-left));
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+               background: var(--backdrop); color: var(--paper); font: 14px/1.45 var(--sans);
+               -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  button, input, label { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+                         touch-action: manipulation; font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none;
+           touch-action: none; opacity: 0; transition: opacity 1.4s ease-out; }
+  body.shown canvas { opacity: 1; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---- title ---- */
+  #title { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
+           align-items: flex-start; color: var(--sumi);
+           padding: max(6vmin, env(safe-area-inset-top)) max(6vmin, env(safe-area-inset-right))
+                    max(6vmin, env(safe-area-inset-bottom)) max(6vmin, env(safe-area-inset-left));
+           transition: opacity 0.9s ease-out, visibility 0s 0.9s; pointer-events: none; }
+  body[data-state="flying"] #title, body[data-state="diorama"] #title { opacity: 0; visibility: hidden; }
+  #title .head { display: flex; flex-direction: column; align-items: flex-start; }
+  #title svg { width: 30px; height: 30px; margin-bottom: 14px; }
+  #title h1 { margin: 0; font: 400 clamp(38px, 6.4vmin + 14px, 74px)/1 var(--serif); letter-spacing: 0.16em;
+              margin-right: -0.16em; }
+  #title .sub { margin: 14px 0 0; font: italic 400 clamp(14px, 1.2vmin + 9px, 18px)/1.4 var(--serif);
+                letter-spacing: 0.03em; opacity: 0.72; max-width: 22em; }
+  #title .foot { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: auto; }
+  #start { min-width: 132px; min-height: 46px; padding: 0 26px; border: 1px solid rgba(36, 33, 29, 0.42);
+           border-radius: 23px; background: rgba(241, 236, 227, 0.18); color: var(--sumi);
+           font: 400 13px/1 var(--sans); letter-spacing: 0.32em; text-transform: uppercase; text-indent: 0.32em;
+           opacity: 0; visibility: hidden; transition: opacity 0.8s ease-out, background 0.2s; }
+  #start:hover { background: rgba(241, 236, 227, 0.4); }
+  #start:focus-visible { outline-color: var(--sumi); }
+  /* inherit: the button hides with the title (which setState also makes inert). */
+  body.startable #start { opacity: 1; visibility: inherit; }
+  #note { margin: 0; min-height: 1.4em; font: 400 13px/1.4 var(--sans); letter-spacing: 0.04em; opacity: 0.7;
+          max-width: 30em; display: grid; }
+  #note > span { grid-area: 1 / 1; }
+  #loading { display: flex; flex-direction: column; align-items: inherit; gap: 10px; }
+  body.startable #loading { position: absolute; bottom: 0; left: 0; width: max-content;
+                            max-width: calc(100vw - 12vmin); opacity: 0; visibility: hidden;
+                            transition: opacity 0.22s ease-out, visibility 0s 0.22s;
+                            pointer-events: none; }
+  body[data-state="failed"] #note { opacity: 1; font-size: 15px;
+                                    text-shadow: 0 0 3px var(--backdrop), 0 0 8px var(--backdrop), 0 0 14px var(--backdrop); }
+  /* Loading progress: a hairline under the note that fills as files arrive and the garden gets ready. */
+  #progress { width: 160px; height: 1px; margin-top: -2px; background: rgba(36, 33, 29, 0.16); }
+  #progress span { display: block; height: 100%; background: var(--sumi); opacity: 0.6; transform: scaleX(0);
+                   transform-origin: left; transition: transform 0.4s ease-out; }
+  body.startable #progress span { transition-duration: 0.09s; }
+  body[data-state="failed"] #progress { display: none; }
+  /* A failure shows the poster (tools/capture_poster.mjs) behind the title; only then is it fetched. */
+  body[data-state="failed"] { background: var(--backdrop) url(poster.jpg) center / contain no-repeat; }
+  body[data-state="failed"] canvas { opacity: 0; }
+  @media (orientation: portrait) {
+    #title, #title .head, #title .foot { align-items: center; text-align: center; }
+    body.startable #loading { left: 50%; transform: translateX(-50%); }
+  }
+
+  /* ---- the garden's two buttons ---- */
+  #corner { position: fixed; top: var(--top); right: var(--right); display: flex; gap: 8px;
+            opacity: 0; visibility: hidden; transition: opacity 0.5s ease-out, visibility 0s 0.5s; }
+  body[data-state="diorama"] #corner { opacity: 1; visibility: visible; transition: opacity 0.8s ease-out 0.2s; }
+  .chip { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px;
+          padding: 0 12px; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 22px;
+          background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+          color: var(--paper); }
+  .chip svg { width: 18px; height: 18px; flex: none; }
+  #settings-button { padding: 0; }
+  .chip[aria-expanded="true"] { background: rgba(241, 236, 227, 0.88); color: var(--sumi); }
+  #readout { font-size: 13px; letter-spacing: 0.02em; min-width: 3.2em; text-align: left; }
+
+  /* ---- panels: a card under the buttons, a bottom sheet on a narrow portrait screen ---- */
+  .panel { position: fixed; top: calc(var(--top) + 54px); right: var(--right); width: 360px; max-width: calc(100% - var(--left) - var(--right)); box-sizing: border-box;
+           max-height: calc(100% - var(--top) - 54px - var(--bottom)); overflow: auto; overscroll-behavior: contain;
+           padding: 16px 18px 14px; border: 1px solid var(--hair); border-radius: 16px;
+           background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.15);
+           backdrop-filter: blur(16px) saturate(1.15);
+           opacity: 0; visibility: hidden; transform: translateY(-6px);
+           transition: opacity 0.22s ease-out, transform 0.22s ease-out, visibility 0s 0.22s; }
+  .panel.open { opacity: 1; visibility: visible; transform: none;
+                transition: opacity 0.25s ease-out, transform 0.25s ease-out; }
+  @media (max-width: 599px) and (orientation: portrait) {
+    .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 62%;
+             border-radius: 18px 18px 0 0; border-bottom: none; transform: translateY(16px);
+             padding: 16px max(18px, env(safe-area-inset-right)) var(--bottom) max(18px, env(safe-area-inset-left)); }
+  }
+  .label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+           font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--paper-dim); }
+  .label .value { font-size: 13px; letter-spacing: 0.02em; text-transform: none; color: var(--paper);
+                  text-align: right; }
+  .field + .field { margin-top: 10px; }
+
+  /* the time row */
+  .time { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; }
+  .round { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
+           padding: 0; border: 1px solid var(--hair); border-radius: 50%; background: rgba(255, 255, 255, 0.06); }
+  .round svg { width: 16px; height: 16px; }
+  #clock { flex: 1; min-width: 0; line-height: 1.3; }
+  #clock-date { display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+                color: var(--paper-dim); }
+  #clock-time { display: block; font-size: 17px; letter-spacing: 0.01em; white-space: nowrap; }
+  #speed { width: auto; min-width: 52px; height: 32px; padding: 0 10px; border-radius: 16px;
+           font-size: 13px; color: var(--paper-dim); }
+  #speed[data-fast] { color: var(--paper); border-color: rgba(236, 211, 160, 0.5); }
+
+  /* sliders: a hairline track, the travelled part in the sun's gold; 40 px tall to the thumb */
+  input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 40px;
+                        margin: 0; background: transparent; cursor: pointer; --fill: 0%; }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(to right, var(--sun) var(--fill), rgba(255, 255, 255, 0.22) var(--fill)); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9.5px; border-radius: 50%;
+    background: var(--paper); border: 1px solid rgba(0, 0, 0, 0.3); }
+  input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
+  input[type="range"]::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--sun); }
+  input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--paper);
+                                          border: 1px solid rgba(0, 0, 0, 0.3); }
+  input[type="range"]:focus-visible { outline-offset: -2px; border-radius: 8px; }
+
+  /* the secondary row: zoom and the filter, smaller and quieter */
+  .minor { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px;
+           margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hair); }
+  .minor .label { font-size: 10px; }
+  .minor .label .value { font-size: 12px; }
+  .minor input[type="range"] { height: 36px; }
+  .minor input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7.5px; }
+
+  /* switches: a checkbox drawn as a small pill */
+  .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+  .switch input[type="checkbox"] { -webkit-appearance: none; appearance: none; flex: none; position: relative;
+    width: 38px; height: 22px; margin: 0; border-radius: 11px; background: rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--hair); cursor: pointer; transition: background 0.2s; }
+  .switch input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px;
+    height: 16px; border-radius: 50%; background: var(--paper); transition: transform 0.2s ease-out; }
+  .switch input[type="checkbox"]:checked { background: rgba(236, 211, 160, 0.75); }
+  .switch input[type="checkbox"]:checked::before { transform: translateX(16px); }
+  .switch input[type="checkbox"]:disabled { opacity: 0.4; cursor: default; }
+  .minor .switch { font-size: 12px; color: var(--paper-dim); }
+
+  /* settings */
+  #settings-panel { width: 280px; padding-top: 6px; padding-bottom: 6px; }
+  @media (max-width: 599px) and (orientation: portrait) {
+    #settings-panel { width: auto; padding-bottom: var(--bottom); }
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px;
+         font-size: 15px; }
+  .row + .row { border-top: 1px solid var(--hair); }
+  .row .name { flex: 1; }
+  #share { min-width: 72px; height: 32px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 16px;
+           background: rgba(255, 255, 255, 0.06); font-size: 13px; white-space: nowrap; }
+
+  /* the first hint, and the veil a reduced-motion start cuts behind */
+  #hint, .hint-outgoing { position: fixed; left: 50%; bottom: calc(var(--bottom) + 18px); transform: translateX(-50%);
+          max-width: calc(100% - 48px); margin: 0; padding: 9px 16px; border-radius: 18px; text-align: center;
+          background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+          font-size: 13px; letter-spacing: 0.02em; color: var(--paper); pointer-events: none;
+          opacity: 0; transition: opacity 0.6s ease-out; }
+  #hint.on, .hint-outgoing.on { opacity: 1; transition-duration: 0.8s; }
+  .hint-outgoing { transition-duration: 0.8s; } /* crossfades with the next hint */
+  #veil { position: fixed; inset: 0; background: var(--backdrop); opacity: 0; pointer-events: none;
+          transition: opacity 0.22s ease-in-out; }
+  #veil.on { opacity: 1; }
+
+  /* debug */
+  #hud { position: fixed; bottom: var(--bottom); left: var(--left); font: 11px/1.4 var(--sans);
+         color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 2px #000; pointer-events: none; }
+  /* /debug */
+  /* Reduced motion: things fade, nothing slides. */
+  @media (prefers-reduced-motion: reduce) {
+    .panel, .panel.open { transform: none !important; }
+    body.startable #loading { display: none; }
+    #progress span { transition: none; }
+  }
+</style>
+</head>
+<body data-state="loading">
+<canvas id="canvas" tabindex="-1"></canvas>
+
+<section id="title" aria-labelledby="title-word">
+  <div class="head">
+    <!-- the mark: the sun's ring and the moon a moment before totality -->
+    <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11" fill="none" stroke="currentColor"
+      stroke-width="1"/><circle cx="18.6" cy="13.2" r="10.4" fill="currentColor"/></svg>
+    <h1 id="title-word">Crescents</h1>
+    <p class="sub">A garden under a total solar eclipse</p>
+  </div>
+  <div class="foot">
+    <button id="start" type="button" disabled>Start</button>
+    <div id="loading">
+      <p id="note"><span id="loading-line"><span id="loading-status" role="status">Preparing the garden…</span><span id="loading-size" class="num" aria-hidden="true"></span></span></p>
+      <div id="progress" role="progressbar" aria-label="Garden loading" aria-valuenow="0"><span id="progress-bar"></span></div>
+    </div>
+    <noscript><p class="nojs">This page needs JavaScript. Turn it on, in a current Chrome, Edge or Safari.</p></noscript>
+  </div>
+</section>
+
+<div id="corner">
+  <button id="eclipse-button" class="chip" type="button" aria-label="Eclipse and time" aria-expanded="false"
+          aria-controls="eclipse-panel">
+    <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.6" fill="none" stroke="currentColor"
+      stroke-width="1.3"/><circle cx="10.6" cy="8.2" r="6.2" fill="currentColor" opacity="0.85"/></svg>
+    <span id="readout" class="num">0%</span>
+  </button>
+  <button id="settings-button" class="chip" type="button" aria-label="Settings" aria-expanded="false"
+          aria-controls="settings-panel">
+    <svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"
+      stroke-linecap="round"><circle cx="9" cy="9" r="2.4"/><circle cx="9" cy="9" r="5.4"/>
+      <path d="M9 1.6v2M9 14.4v2M1.6 9h2M14.4 9h2M3.8 3.8l1.4 1.4M12.8 12.8l1.4 1.4M3.8 14.2l1.4-1.4M12.8 5.2l1.4-1.4"/></svg>
+  </button>
+</div>
+
+<div id="eclipse-panel" class="panel" role="dialog" aria-label="Eclipse and time">
+  <div class="time">
+    <button id="play" class="round" type="button" aria-label="Pause">
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path id="play-icon" d="M4 2.5h2.6v11H4zM9.4 2.5H12v11H9.4z"/></svg>
+    </button>
+    <div id="clock" aria-live="off"><span id="clock-date">8 April 2024</span><span id="clock-time" class="num">–</span></div>
+    <button id="speed" class="round" type="button" aria-label="Speed: real time">1×</button>
+  </div>
+  <div class="field">
+    <label class="label" for="eclipse"><span>Eclipse</span><span id="percent" class="value num">0%</span></label>
+    <input id="eclipse" type="range" min="0" max="4000" step="1" value="0">
+  </div>
+  <div class="field">
+    <label class="label" for="path"><span>Path</span><span id="place" class="value num">loading…</span></label>
+    <input id="path" type="range" min="0" max="1" step="any" value="0">
+  </div>
+  <div class="minor">
+    <div>
+      <label class="label" for="zoom"><span>Zoom</span><span id="magnification" class="value num">1x</span></label>
+      <input id="zoom" type="range" min="0" max="1000" step="1" value="0">
+    </div>
+    <label class="switch" for="filter"><input id="filter" type="checkbox" role="switch"><span>Solar filter</span></label>
+  </div>
+</div>
+
+<div id="settings-panel" class="panel" role="dialog" aria-label="Settings">
+  <label class="row switch" for="sound"><span class="name">Sound</span>
+    <input id="sound" type="checkbox" role="switch" checked></label>
+  <label class="row switch" for="music"><span class="name">Music</span>
+    <input id="music" type="checkbox" role="switch" checked></label>
+  <label class="row switch" for="wind"><span class="name">Wind</span><input id="wind" type="checkbox" role="switch" checked></label>
+  <div class="row"><span class="name">Share the current view</span><button id="share" type="button">Share</button></div>
+</div>
+
+<p id="hint" role="status"></p>
+<div id="veil"></div>
+<!-- debug --><div id="hud" hidden></div><!-- /debug -->
+<script>
+  /* Show the poster even on browsers that lack the APIs used by the controls. */
+  var Module;
+  if (!navigator.gpu) {
+    document.body.setAttribute('data-state', 'failed');
+    document.getElementById('loading-status').textContent = 'This browser cannot display the garden because WebGPU is unavailable.';
+  }
+</script>
+<script>
+if (navigator.gpu) {
+  /* iOS Safari routes Web Audio through the ringer switch unless the page declares media
+     playback (Audio Session API, Safari 16.4+); set before sokol_audio makes its context. */
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  var query = new URLSearchParams(location.search);
+  /* debug */
+  var DEBUG = query.get('debug') === '1';
+  /* /debug */
+  var REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
+  var TOUCH = matchMedia('(pointer: coarse)').matches;
+  var canvasEl = document.getElementById('canvas');
+  var note = document.getElementById('note');
+  var loadingLine = document.getElementById('loading-line');
+  var loadingStatus = document.getElementById('loading-status');
+  var loadingSize = document.getElementById('loading-size');
+  var startButton = document.getElementById('start');
+  var titleEl = document.getElementById('title');
+  function state() { return document.body.dataset.state; }
+  function setState(s) {
+    if (failed) return;
+    document.body.dataset.state = s;
+    /* Out of view, the title's controls take no click, tap or focus. */
+    titleEl.inert = s === 'flying' || s === 'diorama';
+  }
+  /* A failure is final: the title comes back with the reason in place of the loading note, and
+     everything the page still had running (polls, timers, downloads, sound) stops. */
+  var failed = false, downloads = new AbortController();
+  function fail(text) {
+    if (failed) return;
+    setState('failed');
+    failed = true;
+    ready = false;
+    if (outgoingNote) outgoingNote.remove();
+    if (noteFade) noteFade.cancel();
+    loadingStatus.textContent = text;
+    loadingSize.textContent = '';
+    document.body.classList.remove('startable');
+    startButton.disabled = true;
+    closePanel();
+    hideHint();
+    document.getElementById('veil').classList.remove('on');
+    clearTimeout(textureWatchdog);
+    stopLoadingNote();
+    if (releaseTextures) releaseTextures();
+    stopLoadingTasks();
+    downloads.abort(new Error('the page has failed'));
+    /* debug */
+    clearInterval(hudTimer);
+    hud.hidden = true;
+    /* /debug */
+    if (Module['audioContext']) Module['audioContext'].close().catch(function () {});
+  }
+  var slider = document.getElementById('eclipse');
+  var percent = document.getElementById('percent');
+  var readout = document.getElementById('readout');
+  /* debug */
+  var hud = document.getElementById('hud'), hudTimer = 0;
+  /* /debug */
+  var ready = false;
+
+  function setFill(input) {
+    var min = parseFloat(input.min), max = parseFloat(input.max);
+    var fill = (parseFloat(input.value) - min) / (max - min) * 100 + '%';
+    if (input.style.getPropertyValue('--fill') !== fill) input.style.setProperty('--fill', fill);
+  }
+
+  /* The slider is a travel over the whole eclipse, totality in the middle (eclipse_state_from_travel);
+     the label shows the share of the sun's disc covered. Play moves it on (showEclipse). */
+  function percentText(p) {
+    return p >= 100 ? '100% · totality' :
+           (p < 10 ? p.toFixed(1) : p < 99 ? p.toFixed(0) : (Math.floor(p * 100) / 100).toFixed(2)) + '%';
+  }
+  function showEclipse() {
+    var p = Module._platform_eclipse_percent();
+    var label = percentText(p), shortLabel = p >= 100 ? '100%' : label;
+    if (slider.getAttribute('aria-valuetext') !== label) slider.setAttribute('aria-valuetext', label);
+    if (percent.textContent !== label) percent.textContent = label;
+    if (readout.textContent !== shortLabel) readout.textContent = shortLabel;
+    setFill(slider);
+    showClock();
+  }
+  function applyEclipse() {
+    if (!appReady) return;
+    Module._platform_set_eclipse(parseFloat(slider.value) / 4000);
+    showEclipse();
+  }
+  slider.addEventListener('input', applyEclipse);
+  var path = document.getElementById('path');
+  var place = document.getElementById('place');
+  function applyPath() {
+    if (!ready) return;
+    Module._platform_set_path(parseFloat(path.value));
+    var lat = Module._platform_path_info(1), lon = Module._platform_path_info(2);
+    var alt = Module._platform_path_info(3);
+    var offset = Module._platform_local_offset_min() * 60;
+    var c2 = Math.round(Module._platform_path_info(4) + offset);
+    var c3 = Math.round(Module._platform_path_info(5) + offset);
+    var duration = c3 - c2;
+    function contactTime(localSeconds) {
+      return new Date(Date.UTC(2024, 3, 8) + localSeconds * 1000).toISOString().slice(11, 19);
+    }
+    place.textContent = Math.abs(lat).toFixed(1) + (lat < 0 ? ' S ' : ' N ') +
+      Math.abs(lon).toFixed(1) + (lon < 0 ? ' W' : ' E') + ', sun ' + Math.round(alt) + '° · totality ' +
+      contactTime(c2) + '–' + contactTime(c3) + ' ' + Module.UTF8ToString(Module._platform_local_zone()) +
+      ' (' + Math.floor(duration / 60) + 'm ' + two(duration % 60) + 's)';
+    path.setAttribute('aria-valuetext', place.textContent);
+    setFill(path);
+    showEclipse();
+  }
+  function initPath() {
+    if (failed) return;
+    path.value = Module._platform_path_info(0);
+    applyPath();
+    applyEclipse();
+    applyZoom();
+    applyWind();
+    applyFilter();
+    applyView(location.hash);
+  }
+  path.addEventListener('input', applyPath);
+  /* Zoom: slider position t in 0..1 is a field of view of 60 (0.6 / 60)^t degrees. */
+  var zoom = document.getElementById('zoom');
+  var magnification = document.getElementById('magnification');
+  var shownFov;
+  function showZoom() {
+    var fov = Module._platform_fov();
+    if (fov === shownFov) return;
+    shownFov = fov;
+    var step = String(Math.round(1000 * Math.log(fov / 60) / Math.log(0.6 / 60)));
+    if (zoom.value !== step) zoom.value = step;
+    var m = 60 / fov;
+    var label = (m < 10 ? Math.round(m * 10) / 10 : Math.round(m)) + 'x';
+    if (magnification.textContent !== label) magnification.textContent = label;
+    if (zoom.getAttribute('aria-valuetext') !== label) zoom.setAttribute('aria-valuetext', label);
+    setFill(zoom);
+  }
+  function applyZoom() {
+    if (!ready) return;
+    Module._platform_set_fov(60 * Math.pow(0.6 / 60, parseFloat(zoom.value) / 1000));
+    showZoom();
+  }
+  zoom.addEventListener('input', applyZoom);
+  /* The wheel over the canvas moves the zoom slider, also while the mouse is captured. */
+  canvasEl.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    if (state() !== 'diorama') return;
+    showZoom();
+    var before = zoom.value;
+    var pixels = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1);
+    zoom.value = Math.min(1000, Math.max(0, parseFloat(before) - pixels * 0.5));
+    if (zoom.value !== before) applyZoom();
+    hideHint();
+  }, { passive: false });
+  /* WIND. Moving branches need several sun samples in each frame: with one or two, the crescents
+     break into streaks along the wind. Phone quality therefore starts with Wind off (see QUALITY).
+     At full quality the wind rests while the sample count stays at its floor and returns when the
+     count recovers; the switch keeps what the visitor chose. */
+  var WIND_REST_K = 2, WIND_RETURN_K = 5, WIND_DWELL_MS = 3000;
+  var wind = document.getElementById('wind');
+  var windRests = false, windSince = 0;
+  function applyWind() {
+    if (ready) Module._platform_set_wind(wind.checked && !windRests ? 1 : 0);
+  }
+  function followSamples(now) {
+    var k = Module._platform_shadow_k();
+    var rest = windRests ? k < WIND_RETURN_K : k <= WIND_REST_K;
+    if (QUALITY !== 'full' || rest === windRests) { windSince = now; return; }
+    if (now - windSince < WIND_DWELL_MS) return;
+    windRests = rest;
+    windSince = now;
+    applyWind();
+  }
+  wind.addEventListener('change', applyWind);
+  var filter = document.getElementById('filter');
+  function applyFilter() {
+    if (ready) Module._platform_set_solar_filter(filter.checked ? 1 : 0);
+  }
+  filter.addEventListener('change', applyFilter);
+
+  /* PLAY. The app runs the simulated time on and pauses itself at fourth contact; the page reads
+     the moment back on every animation frame. The clock is the local civil time of the Path's
+     place (world/timezone.h), the date following from its offset. */
+  var playButton = document.getElementById('play');
+  var playIcon = document.getElementById('play-icon');
+  var speedButton = document.getElementById('speed');
+  var clockDate = document.getElementById('clock-date');
+  var clockTime = document.getElementById('clock-time');
+  var SPEEDS = [1, 10, 60];
+  var speedIndex = 0;
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+                'October', 'November', 'December'];
+  var shownPlaying = null, shownSecond = null, shownZone = null;
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function showClock() {
+    var local = Math.round(Module._platform_eclipse_ut() + Module._platform_local_offset_min() * 60);
+    var zone = Module._platform_local_zone();
+    if (local === shownSecond && zone === shownZone) return;
+    shownSecond = local;
+    shownZone = zone;
+    var d = new Date(Date.UTC(2024, 3, 8) + local * 1000), h = d.getUTCHours();
+    var date = d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+    var time = (h % 12 || 12) + ':' + two(d.getUTCMinutes()) + ':' + two(d.getUTCSeconds()) +
+               (h < 12 ? ' am ' : ' pm ') + Module.UTF8ToString(zone);
+    if (clockDate.textContent !== date) clockDate.textContent = date;
+    if (clockTime.textContent !== time) clockTime.textContent = time;
+  }
+  function showPlaying(playing) {
+    if (playing === shownPlaying) return;
+    shownPlaying = playing;
+    playIcon.setAttribute('d', playing ? 'M4 2.5h2.6v11H4zM9.4 2.5H12v11H9.4z' : 'M4.5 2.2l9 5.8-9 5.8z');
+    playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+  function togglePlay() {
+    if (!ready) return;
+    Module._platform_set_playing(Module._platform_playing() ? 0 : 1);
+    showPlaying(!!Module._platform_playing());
+  }
+  playButton.addEventListener('click', togglePlay);
+  speedButton.addEventListener('click', function () {
+    if (!ready) return;
+    speedIndex = (speedIndex + 1) % SPEEDS.length;
+    var s = SPEEDS[speedIndex];
+    Module._platform_set_play_speed(s);
+    speedButton.textContent = s + '×';
+    speedButton.setAttribute('aria-label', s === 1 ? 'Speed: real time' : 'Speed: ' + s + ' times real time');
+    if (s > 1) speedButton.dataset.fast = ''; else delete speedButton.dataset.fast;
+  });
+  /* The clock, percentage and Play button always follow the app. A held thumb stays under
+     the pointer until the drag ends. */
+  var draggingSlider = false;
+  function endDrag() { draggingSlider = false; }
+  slider.addEventListener('pointerdown', function () { draggingSlider = true; });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', endDrag);
+  document.addEventListener('visibilitychange', endDrag);
+  function followPlay(now) {
+    if (failed) return;
+    if (ready && appReady) {
+      followSamples(now);
+      var playing = !!Module._platform_playing();
+      showPlaying(playing);
+      if (!draggingSlider) {
+        var travel = String(Math.round(Module._platform_eclipse_travel() * 4000));
+        if (slider.value !== travel) slider.value = travel;
+      }
+      showEclipse();
+      showZoom();
+      if (state() === 'flying' && Module._platform_view() === 2) arrive();
+    }
+    requestAnimationFrame(followPlay);
+  }
+
+  /* SHARE. Share in Settings makes an address whose part after # holds the view; it never reaches
+     the server and leaves out the display options after ?.
+       at=latitude,longitude    the Path's place, degrees east and north
+       t=hh:mm:ss.ss            the moment, UT on 8 April 2024
+       cam=1:x,z,yaw,pitch      the walker, metres and degrees; 1 is the garden layout it fits
+       zoom=m&aspect=a          the magnification the Zoom label shows, and the frame's width over
+                                height; left out at 1x
+       filter=1, play=1         the solar filter is on; time runs
+     Reading moves each value to the nearest one the controls reach: the place to the nearest point
+     on the central line (a place far from the line is ignored, and its time with it), the time to
+     the eclipse's span, the walker inside the walls. A missing at, t or cam leaves that part as it
+     is; a missing zoom or filter means 1x and off. With t, time stays paused unless play=1;
+     without it, Start plays from first contact as usual. The zoom shows at least the sharer's whole
+     frame on a narrower screen. The page never rewrites the address. */
+  var CAM_LAYOUT = '1', SHARE_NOTE_MS = 1600;
+  var startPlaying = true;
+  function frameAspect() {
+    var w = canvasEl.clientWidth, h = canvasEl.clientHeight;
+    return w > 0 && h > 0 ? w / h : 1;
+  }
+  function viewNumbers(text, count) {
+    var parts = (text || '').split(',');
+    if (parts.length !== count) return null;
+    for (var i = 0; i < count; i++) {
+      if (!/^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/.test(parts[i])) return null;
+      parts[i] = parseFloat(parts[i]);
+    }
+    return parts;
+  }
+  function viewTime(text) {
+    var m = /^(\d{1,2}):(\d{2}):(\d{2}(?:\.\d+)?)$/.exec(text || '');
+    return m ? 3600 * m[1] + 60 * m[2] + parseFloat(m[3]) : NaN;
+  }
+  function fixed(x, digits) { return String(+x.toFixed(digits) || 0); }
+  function viewText() {
+    var cs = Math.round(Module._platform_eclipse_ut() * 100);
+    var text = '#at=' + fixed(Module._platform_path_info(1), 4) + ',' + fixed(Module._platform_path_info(2), 4) +
+               '&t=' + two(Math.floor(cs / 360000)) + ':' + two(Math.floor(cs / 6000) % 60) + ':' +
+               ('0' + ((cs % 6000) / 100).toFixed(2)).slice(-5);
+    var yaw = ((Module._platform_walker(2) % 360) + 360) % 360;
+    text += '&cam=' + CAM_LAYOUT + ':' + fixed(Module._platform_walker(0), 2) + ',' +
+            fixed(Module._platform_walker(1), 2) + ',' + fixed(yaw, 3) + ',' + fixed(Module._platform_walker(3), 3);
+    var m = 60 / Module._platform_fov();
+    if (+m.toFixed(2) > 1) text += '&zoom=' + fixed(m, 2) + '&aspect=' + fixed(frameAspect(), 2);
+    if (filter.checked) text += '&filter=1';
+    if (Module._platform_playing()) text += '&play=1';
+    return text;
+  }
+  function applyView(hash) {
+    var q = new URLSearchParams(hash.replace(/^#/, ''));
+    var at = viewNumbers(q.get('at'), 2), ut = viewTime(q.get('t'));
+    var placed = !q.has('at') || (at && Module._platform_set_place(at[0], at[1]));
+    if (at && placed) {
+      path.value = Module._platform_path_info(0);
+      applyPath();
+    }
+    var timed = placed && isFinite(ut);
+    if (timed) {
+      Module._platform_set_ut(ut);
+      slider.value = String(Math.round(Module._platform_eclipse_travel() * 4000));
+      showEclipse();
+    }
+    var zoomed = viewNumbers(q.get('zoom'), 1), aspect = viewNumbers(q.get('aspect'), 1);
+    var half = Math.tan((zoomed && zoomed[0] > 0 ? 30 / zoomed[0] : 30) * Math.PI / 180);
+    if (aspect && aspect[0] > 0) half *= Math.max(1, aspect[0] / +fixed(frameAspect(), 2));
+    Module._platform_set_fov(2 * Math.atan(half) * 180 / Math.PI);
+    showZoom();
+    var cam = /^([^:]*):(.*)$/.exec(q.get('cam') || ''), pose = cam && viewNumbers(cam[2], 4);
+    if (pose && cam[1] === CAM_LAYOUT) Module._platform_set_walker(pose[0], pose[1], pose[2], pose[3]);
+    filter.checked = q.get('filter') === '1';
+    applyFilter();
+    if (filter.checked) {
+      if (state() === 'diorama') showHint(filterHint(), FILTER_HINT_MS);
+      else filterHintDue = true;
+    }
+    if (timed) {
+      startPlaying = q.get('play') === '1';
+      if (state() === 'diorama' || state() === 'flying') {
+        Module._platform_set_playing(startPlaying ? 1 : 0);
+        showPlaying(!!Module._platform_playing());
+      }
+    }
+  }
+  /* Phones and tablets get the system share sheet; elsewhere the address goes to the clipboard and
+     the button says so for a moment. */
+  var shareButton = document.getElementById('share');
+  var shareNoteTimer = 0;
+  function shareNote(text) {
+    shareButton.textContent = text;
+    clearTimeout(shareNoteTimer);
+    shareNoteTimer = setTimeout(function () { shareButton.textContent = 'Share'; }, SHARE_NOTE_MS);
+  }
+  shareButton.addEventListener('click', function () {
+    if (!appReady || failed) return;
+    var url = location.origin + location.pathname + viewText();
+    if (TOUCH && navigator.share) {
+      navigator.share({ title: document.title, url: url }).catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () { shareNote('Copied'); },
+                                              function () { shareNote('Not copied'); });
+    } else {
+      shareNote('Not copied');
+    }
+  });
+  window.addEventListener('hashchange', function () {
+    if (appReady && !failed) applyView(location.hash);
+  });
+
+  /* KEYS. Q and E move the Eclipse slider (Shift takes a smaller step), F toggles the
+     solar filter and Space plays or pauses, so they work while the mouse is captured; Esc closes
+     the open panel. Enter or Space on the title starts. */
+  window.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === 'Escape') { closePanel(true); return; }
+    if (state() === 'title') {
+      if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement !== startButton) {
+        e.preventDefault();
+        start();
+      }
+      return;
+    }
+    if (state() !== 'diorama') return;
+    if (e.code === 'Space') {
+      var a = document.activeElement;
+      if (a && a !== document.body && a !== canvasEl) return;
+      e.preventDefault();
+      if (!e.repeat) togglePlay();
+      return;
+    }
+    if (e.code === 'KeyF') {
+      if (e.repeat) return;
+      filter.checked = !filter.checked;
+      applyFilter();
+      if (hint.classList.contains('on') && hint.textContent === filterHint()) showHint(controlsHint());
+      return;
+    }
+    if (e.code !== 'KeyQ' && e.code !== 'KeyE') return;
+    var step = (e.shiftKey ? 1 : 40) * (e.code === 'KeyE' ? 1 : -1);
+    slider.value = Math.min(4000, Math.max(0, parseFloat(slider.value) + step));
+    applyEclipse();
+  });
+  document.addEventListener('focusin', function (e) {
+    if (appReady && e.target.type === 'range') Module._platform_release_look_keys();
+  });
+  /* A slider keeps its native key actions; on a button or switch the arrows still look.
+     Key releases still reach the walker. */
+  window.addEventListener('keydown', function (e) {
+    if (e.target.type === 'range' && /^(Page|Home|End)/.test(e.key)) e.stopImmediatePropagation();
+    if (!e.key.startsWith('Arrow')) return;
+    if (e.target.type === 'range' || e.altKey || e.ctrlKey || e.metaKey) e.stopImmediatePropagation();
+    else if (state() === 'diorama') e.preventDefault();
+  }, true);
+
+  /* PANELS. One open at a time. A tap outside closes it and does nothing else: it does not look,
+     walk or capture the mouse. */
+  var eclipseButton = document.getElementById('eclipse-button');
+  var settingsButton = document.getElementById('settings-button');
+  var panels = {
+    eclipse: { el: document.getElementById('eclipse-panel'), button: eclipseButton, first: playButton },
+    settings: { el: document.getElementById('settings-panel'), button: settingsButton,
+                first: document.getElementById('sound') },
+  };
+  var openName = null;
+  function openPanel(name) {
+    var p = panels[name];
+    closePanel();
+    p.el.classList.add('open');
+    p.button.setAttribute('aria-expanded', 'true');
+    openName = name;
+    hideHint();
+    var focus = p.first.disabled ? p.el.querySelector('input:not(:disabled), button') : p.first;
+    focus.focus({ preventScroll: true });
+  }
+  /* Closes the open panel, if any; refocus puts the focus back on its button. */
+  function closePanel(refocus) {
+    if (!openName) return;
+    var p = panels[openName];
+    p.el.classList.remove('open');
+    p.button.setAttribute('aria-expanded', 'false');
+    openName = null;
+    if (refocus) p.button.focus({ preventScroll: true });
+  }
+  function togglePanel(name) {
+    if (openName === name) closePanel(false); else openPanel(name);
+  }
+  eclipseButton.addEventListener('click', function () { togglePanel('eclipse'); });
+  settingsButton.addEventListener('click', function () { togglePanel('settings'); });
+  var swallow = false;
+  window.addEventListener('pointerdown', function (e) {
+    /* A press on the canvas takes the focus off any control, so Space then plays. */
+    if (e.target === canvasEl && document.activeElement && document.activeElement.blur)
+      document.activeElement.blur();
+    if (!openName || e.target.closest('.panel, #corner')) return;
+    closePanel(false);
+    swallow = e.target === canvasEl;
+    setTimeout(function () { swallow = false; }, 400);
+  }, true);
+  function swallowPress(e) {
+    if (swallow && e.target === canvasEl) { swallow = false; e.stopPropagation(); }
+  }
+  window.addEventListener('mousedown', swallowPress, true);
+  window.addEventListener('touchstart', swallowPress, true);
+
+  /* START. The title holds until the app is up and the texture downloads have settled; then the
+     scene fades in under it and Start appears. Start flies down to the walker (or, with reduced
+     motion, cuts behind a short veil) and time begins to run. */
+  var appReady = false, buildProgress = 0, texturesLeft = 0;
+  var releaseTextures;
+  var stagingReady = new Promise(function (resolve) { releaseTextures = resolve; });
+  var loadingTasks = new MessageChannel(), loadingJobs = [];
+  loadingTasks.port1.onmessage = function () {
+    var job = loadingJobs.shift();
+    if (job) job();
+  };
+  function postLoadingTask(job) {
+    loadingJobs.push(job);
+    loadingTasks.port2.postMessage(0);
+  }
+  function stopLoadingTasks() {
+    loadingTasks.port1.close();
+    loadingTasks.port2.close();
+    loadingJobs.length = 0;
+  }
+  function buildGarden() {
+    function nextStep() { postLoadingTask(buildStep); }
+    function buildStep() {
+      if (failed) return;
+      try {
+        // Group cheap steps. Give larger steps and browser work a task boundary.
+        var deadline = performance.now() + 4;
+        do {
+          var stepProgress = Module._platform_init_step();
+          if (failed) return;
+          if (releaseTextures && Module._platform_texture_staging()) {
+            releaseTextures();
+            releaseTextures = null;
+          }
+          buildProgress = stepProgress;
+        } while (buildProgress < 1 && performance.now() < deadline);
+        if (buildProgress < 1) {
+          showProgress();
+          nextStep();
+          return;
+        }
+        appReady = true;
+        initPath();
+        startAudio();
+        maybeStartable();
+      } catch (error) {
+        if (!failed) Module.onAbort(error);
+      }
+    }
+    nextStep();
+  }
+  function maybeStartable() {
+    if (failed || state() !== 'loading') return;
+    if (!appReady || texturesLeft > 0) {
+      showProgress();
+      updateLoadingNote();
+      return;
+    }
+    stopLoadingNote();
+    stopLoadingTasks();
+    showProgress(true);
+    setState('title');
+    document.body.classList.add('shown', 'startable');
+    startButton.disabled = false;
+  }
+  function start() {
+    if (state() !== 'title' || startButton.disabled) return;
+    startButton.blur();
+    if (REDUCED_MOTION.matches) {
+      var veil = document.getElementById('veil');
+      startButton.disabled = true;
+      veil.classList.add('on');
+      setTimeout(function () {
+        if (failed) return;
+        Module._platform_start(1, startPlaying ? 1 : 0);
+        arrive();
+        setTimeout(function () { veil.classList.remove('on'); }, 60);
+      }, 240);
+    } else {
+      Module._platform_start(0, startPlaying ? 1 : 0);
+      setState('flying');
+    }
+    showPlaying(startPlaying);
+  }
+  startButton.addEventListener('click', start);
+
+  /* Show the controls on arrival and after a tap in the lower half of the garden. When a link
+     turned the solar filter on, how to turn it off comes first, for FILTER_HINT_MS. */
+  var hint = document.getElementById('hint');
+  var hintTimer = 0;
+  var TOUCH_HINT = 'Lower left walks · drag to look · pinch to zoom';
+  var FILTER_HINT_MS = 5000, filterHintDue = false;
+  function controlsHint() {
+    return TOUCH ? TOUCH_HINT
+                 : 'W A S D to walk · arrow keys to look · click for mouse look · wheel to zoom · Esc to release';
+  }
+  function filterHint() {
+    return TOUCH ? 'Solar filter on · tap the % button to turn it off' : 'Solar filter on · press F to turn it off';
+  }
+  function arrive() {
+    if (failed) return;
+    setState('diorama');
+    if (filterHintDue && filter.checked) showHint(filterHint(), FILTER_HINT_MS, controlsHint());
+    else showHint(controlsHint());
+    filterHintDue = false;
+  }
+  /* Shows text for ms (7 s by default), then the next text if given. A hint already showing
+     crossfades to the new text: a copy of it fades out in place while the new one fades in. */
+  var HINT_CROSSFADE_MS = 800;
+  function showHint(text, ms, next) {
+    if (hint.textContent !== text) {
+      if (hint.classList.contains('on') && hint.textContent) {
+        var old = hint.cloneNode(true);
+        old.removeAttribute('id');
+        old.removeAttribute('role');
+        old.setAttribute('aria-hidden', 'true');
+        old.className = 'hint-outgoing on';
+        hint.after(old);
+        void old.offsetWidth;
+        old.classList.remove('on');
+        setTimeout(function () { old.remove(); }, HINT_CROSSFADE_MS);
+        hint.style.transition = 'none';
+        hint.classList.remove('on');
+        void hint.offsetWidth;
+        hint.style.transition = '';
+      }
+      hint.textContent = text;
+    }
+    hint.classList.add('on');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(next ? function () { showHint(next); } : hideHint, ms || 7000);
+  }
+  function scheduleHintHide(delay) {
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(hideHint, delay);
+  }
+  function hideHint() {
+    clearTimeout(hintTimer);
+    hintTimer = 0;
+    hint.classList.remove('on');
+  }
+  window.addEventListener('keydown', function (e) {
+    clearTimeout(hintTapTimer);
+    if ((/^Key[WASD]$/.test(e.code) || e.key.startsWith('Arrow')) && state() === 'diorama') hideHint();
+  });
+  canvasEl.addEventListener('pointerdown', function () {
+    if (state() === 'diorama' && hint.classList.contains('on')) scheduleHintHide(600);
+  }, { passive: true });
+
+  /* A tap shows the hint only when no other touch follows within HINT_TAP_WAIT_MS,
+     so the first finger of a pinch or a double tap stays quiet. */
+  var HINT_TAP_WAIT_MS = 700;
+  var hintTap = null, hintTapTimer = 0;
+  var observeTouch = { capture: true, passive: true };
+  function movedTooFar(start, touch) {
+    return Math.hypot(touch.clientX - start.x, touch.clientY - start.y) >= 10;
+  }
+  window.addEventListener('touchstart', function (e) {
+    clearTimeout(hintTapTimer);
+    hintTap = null; /* Any second finger, including on a control, rules out a tap. */
+    /* swallowPress runs first on window. A stopped press can still reach listeners there. */
+    if (e.cancelBubble || e.target !== canvasEl || openName || state() !== 'diorama' ||
+        e.touches.length !== 1 || e.changedTouches.length !== 1) return;
+    var touch = e.changedTouches[0];
+    if (touch.clientY < window.innerHeight * 0.5) return;
+    hintTap = { id: touch.identifier, x: touch.clientX, y: touch.clientY, time: e.timeStamp };
+  }, observeTouch);
+  window.addEventListener('touchmove', function (e) {
+    if (hintTap && (e.touches.length !== 1 || movedTooFar(hintTap, e.touches[0]))) hintTap = null;
+  }, observeTouch);
+  window.addEventListener('touchend', function (e) {
+    if (!hintTap) return;
+    var touch = e.changedTouches[0];
+    if (state() === 'diorama' && !openName && e.target === canvasEl && e.touches.length === 0 &&
+        e.changedTouches.length === 1 && touch.identifier === hintTap.id &&
+        e.timeStamp - hintTap.time <= 300 && !movedTooFar(hintTap, touch)) {
+      if (hint.classList.contains('on')) {
+        showHint(TOUCH_HINT); /* already showing: keep it, with no gap */
+      } else {
+        hintTapTimer = setTimeout(function () {
+          if (state() === 'diorama' && !openName) showHint(TOUCH_HINT);
+        }, HINT_TAP_WAIT_MS);
+      }
+    }
+    hintTap = null;
+  }, observeTouch);
+  window.addEventListener('touchcancel', function () { hintTap = null; }, observeTouch);
+
+  /* C synthesises audio in small chunks into sokol_audio's
+     fixed queue on each display refresh, from the visitor's first gesture on
+     (Module['musicBegun'], read by src/platform/platform.c), whatever the
+     browser's autoplay policy: until then nothing is rendered or queued. */
+  var sound = document.getElementById('sound'), music = document.getElementById('music');
+  function applySound() {
+    if (ready) Module._platform_set_sound(sound.checked ? 1 : 0);
+  }
+  function applyMusic() {
+    if (ready) Module._platform_set_music(music.checked ? 1 : 0);
+  }
+  sound.addEventListener('change', applySound);
+  music.addEventListener('change', applyMusic);
+  function resumeAudio() {
+    if (failed || !Module['musicBegun']) return;
+    var context = Module['audioContext'];
+    if (context && !document.hidden && (context.state === 'suspended' || context.state === 'interrupted'))
+      context.resume().catch(function (e) { console.warn('Audio: ' + e); });
+  }
+  function beginAudio() {
+    if (failed) return;
+    Module['musicBegun'] = true;
+    resumeAudio();
+  }
+  // Keep gesture retries available after interruptions or an early loading-screen tap.
+  document.addEventListener('pointerdown', beginAudio);
+  document.addEventListener('pointerup', function (e) {
+    if (e.pointerType !== 'mouse') beginAudio();
+  });
+  document.addEventListener('touchend', beginAudio);
+  document.addEventListener('keydown', beginAudio);
+  document.addEventListener('click', beginAudio, true);
+  document.addEventListener('visibilitychange', function () {
+    if (failed) return;
+    Module['skipRefresh'] = true;
+    if (appReady && document.hidden) Module._platform_release_look_keys();
+    var context = Module['audioContext'];
+    if (!context) return;
+    if (document.hidden) context.suspend().catch(function (e) { console.warn('Audio: ' + e); });
+    else resumeAudio();
+  });
+  async function startAudio() {
+    // Sokol's default state handler auto-resumes every suspension. Preserve
+    // interruption recovery while allowing our hidden-tab suspension to last.
+    // The app hands over sokol_audio's context as Module['audioContext'].
+    Module._platform_share_audio_context();
+    var context = Module['audioContext'];
+    if (!context || context.state === 'closed') {
+      sound.checked = music.checked = false;
+      sound.disabled = music.disabled = true;
+      return;
+    }
+    context.onstatechange = resumeAudio;
+    if (document.hidden || !Module['musicBegun'])
+      await context.suspend().catch(function (e) { console.warn('Audio: ' + e); });
+    else resumeAudio();
+    if (failed) return;
+    applySound();
+    applyMusic();
+  }
+
+  /* The material textures, by slot (gfx_texture_t): the browser decodes each WebP, the bytes go
+     into the app's staging buffer as RGBA, and the app builds the GPU image with its mips. */
+  /* In gfx_material_t order, three maps each (src/graphics/gfx.h). */
+  var TEXTURES = ['bark', 'lawn', 'stone', 'gravel', 'rock', 'soil', 'wood'].reduce(function (list, name) {
+    return list.concat([name + '_diff.webp', name + '_nor.webp', name + '_arm.webp']);
+  }, []);
+  texturesLeft = TEXTURES.length;
+  /* Each texture counts as settled once it is in the app, or has failed. */
+  function textureSettled(slot) {
+    fileProgress[slot + 1] = FILE_SIZES[slot + 1] || 0;
+    texturesLeft--;
+    maybeStartable();
+  }
+  /* Build-time sizes in download order: fetch streams yield decoded bytes even
+     when the server compresses a response or supplies no Content-Length. */
+  var FILE_SIZES = [/* file sizes */];
+  var sizesKnown = FILE_SIZES.length === TEXTURES.length + 1 && FILE_SIZES.every(function (size) {
+    return Number.isSafeInteger(size) && size > 0;
+  });
+  var fileTotal = sizesKnown ? FILE_SIZES.reduce(function (sum, size) { return sum + size; }, 0) : 0;
+  var fileProgress = FILE_SIZES.map(function () { return 0; });
+  var fileBytes = FILE_SIZES.map(function () { return 0; });
+  var downloadedBytes = 0;
+  var wasmReady = false, shownProgress = 0, ariaUpdated = -Infinity;
+  var progress = document.getElementById('progress');
+  var progressBar = document.getElementById('progress-bar');
+  function countDownload(file, bytes) {
+    if (!fileTotal) return;
+    var counted = Math.min(bytes, FILE_SIZES[file]);
+    downloadedBytes += counted - fileBytes[file];
+    fileBytes[file] = counted;
+    // Leave the last tenth for instantiation or for decoding and uploading the image.
+    fileProgress[file] = 0.9 * counted;
+    showProgress();
+  }
+  function showProgress(complete) {
+    var bytes = fileProgress.reduce(function (sum, size) { return sum + size; }, 0);
+    var value = (fileTotal ? 0.85 * bytes / fileTotal : 0) + 0.15 * buildProgress;
+    shownProgress = Math.max(shownProgress, complete ? 1 : value);
+    progressBar.style.transform = 'scaleX(' + shownProgress + ')';
+    var time = performance.now();
+    if (shownProgress === 1 || time - ariaUpdated >= 200) {
+      progress.setAttribute('aria-valuenow', Math.floor(shownProgress * 100));
+      ariaUpdated = time;
+    }
+  }
+
+  var noteTimer = 0, countTimer = 0, nextNote = 2500;
+  var waitingLabel = '', waitingSince = 0, shownLabel = '';
+  var outgoingNote, noteFade;
+  function stopLoadingNote() {
+    clearTimeout(noteTimer);
+    clearInterval(countTimer);
+  }
+  function showDownloadSize() {
+    var size = ' · ' + Math.floor(downloadedBytes / 1000000) + ' of ' + Math.floor(fileTotal / 1000000) + ' MB';
+    if (loadingSize.textContent !== size) loadingSize.textContent = size;
+  }
+  function updateLoadingNote() {
+    clearTimeout(noteTimer);
+    if (failed || state() !== 'loading' || (!shownLabel && shownProgress >= 0.8)) return;
+    var downloading = !wasmReady || appReady;
+    var label = !wasmReady ? 'Downloading the garden'
+              : !appReady ? 'Building the garden' : 'Downloading textures';
+    var time = performance.now();
+    if (label !== waitingLabel) {
+      waitingLabel = label;
+      waitingSince = time;
+      clearInterval(countTimer);
+    }
+    if (label === shownLabel) return;
+    var when = Math.max(nextNote, waitingSince + 800);
+    if (time < when) {
+      noteTimer = setTimeout(updateLoadingNote, when - time);
+      return;
+    }
+    shownLabel = label;
+    nextNote = time + 1000;
+    if (!REDUCED_MOTION.matches) {
+      var previous = document.createElement('span');
+      previous.textContent = loadingLine.textContent;
+      previous.setAttribute('aria-hidden', 'true');
+      note.appendChild(previous);
+      outgoingNote = previous;
+      var fade = { duration: 220, easing: 'ease-in-out', fill: 'forwards' };
+      previous.animate([{ opacity: 1 }, { opacity: 0 }], fade).onfinish = function () { previous.remove(); };
+      if (noteFade) noteFade.cancel();
+      noteFade = loadingLine.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+    }
+    var showSize = downloading && fileTotal >= 1000000;
+    loadingStatus.textContent = label + (showSize ? '' : '…');
+    if (showSize) {
+      showDownloadSize();
+      countTimer = setInterval(showDownloadSize, 500);
+    } else {
+      loadingSize.textContent = '';
+    }
+  }
+
+  async function countProgram(reader) {
+    var bytes = 0;
+    for (;;) {
+      var chunk = await reader.read();
+      if (chunk.done || failed || wasmReady) return;
+      countDownload(0, bytes += chunk.value.byteLength);
+    }
+  }
+
+  async function downloadGarden() {
+    var response = await fetch('index.wasm', { credentials: 'same-origin', signal: downloads.signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    // Keep the fetch Response for the browser's streaming compiler and cache.
+    // The clone supplies progress and can lag behind instantiation.
+    var reader = fileTotal && response.clone().body.getReader();
+    if (reader) countProgram(reader).catch(function () {});
+    return { response: response, reader: reader };
+  }
+
+  async function instantiateGarden(imports, receiveInstance) {
+    try {
+      var program = await programDownload;
+      var response = program.response;
+      var result = WebAssembly.instantiateStreaming && response.headers.get('Content-Type') === 'application/wasm'
+        ? await WebAssembly.instantiateStreaming(response, imports)
+        : await WebAssembly.instantiate(await response.arrayBuffer(), imports);
+      if (failed) return;
+      wasmReady = true;
+      if (program.reader) program.reader.cancel().catch(function () {});
+      if (fileTotal) downloadedBytes += FILE_SIZES[0] - fileBytes[0];
+      fileProgress[0] = FILE_SIZES[0] || 0;
+      showProgress();
+      updateLoadingNote();
+      receiveInstance(result.instance, result.module);
+    } catch (error) {
+      if (!failed) Module.onAbort(error);
+    }
+  }
+  /* The lossy WebP frame header gives the dimensions before the browser allocates decoded
+     pixels: RIFF, WEBP, a 'VP8 ' chunk, the frame tag, the start code 9d 01 2a, then width
+     and height as 14-bit little-endian values. The header can cross download chunks. */
+  function checkWebpSize(chunks, size, limit) {
+    var chunk = 0, start = 0;
+    function byte(offset) {
+      if (offset >= size) return undefined;
+      while (offset >= start + chunks[chunk].length) start += chunks[chunk++].length;
+      return chunks[chunk][offset - start];
+    }
+    function tag(offset, text) {
+      for (var i = 0; i < text.length; i++) if (byte(offset + i) !== text.charCodeAt(i)) return false;
+      return true;
+    }
+    if (size >= 30 && tag(0, 'RIFF') && tag(8, 'WEBPVP8 ') &&
+        byte(23) === 0x9d && byte(24) === 0x01 && byte(25) === 0x2a) {
+      var width = (byte(26) | byte(27) << 8) & 0x3fff, height = (byte(28) | byte(29) << 8) & 0x3fff;
+      if (width && height && width * height * 4 <= limit) return;
+    }
+    throw new Error('invalid or oversized WebP frame');
+  }
+  /* The body as a Blob. Each chunk resets the watchdog and fills the bar. */
+  async function readBody(r, slot) {
+    if (!r.body) throw new Error('empty texture response');
+    var reader = r.body.getReader(), chunks = [], bytes = 0;
+    var limit = Module._platform_texture_staging_bytes();
+    for (;;) {
+      var chunk = await reader.read();
+      if (downloads.signal.aborted) throw downloads.signal.reason;
+      if (chunk.done) {
+        checkWebpSize(chunks, bytes, limit);
+        return new Blob(chunks, { type: 'image/webp' });
+      }
+      if (!chunk.value.length) continue;
+      bytes += chunk.value.length;
+      if (bytes > limit) {
+        reader.cancel().catch(function () {});
+        throw new Error('texture download exceeds the staging buffer size');
+      }
+      textureProgress();
+      chunks.push(chunk.value);
+      countDownload(slot + 1, bytes);
+    }
+  }
+  /* Queued requests get the same deadline as active ones. Headers and bytes from
+     any response keep all open downloads alive. Decoding has no download deadline. */
+  var STALL_MS = 15000, textureWatchdog = 0, textureDownloadsLeft = TEXTURES.length;
+  function textureProgress() {
+    clearTimeout(textureWatchdog);
+    textureWatchdog = setTimeout(function () {
+      downloads.abort(new Error('no texture data for ' + STALL_MS / 1000 + ' s'));
+    }, STALL_MS);
+  }
+  async function loadTexture(slot) {
+    try {
+      var blob;
+      try {
+        var r = await fetch(TEXTURES[slot], { mode: 'same-origin', signal: downloads.signal });
+        if (failed) return;
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        textureProgress();
+        blob = await readBody(r, slot);
+      } finally {
+        if (--textureDownloadsLeft === 0) clearTimeout(textureWatchdog);
+      }
+      if (failed) return;
+      var bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      if (failed) { bitmap.close(); return; }
+      /* A file larger than the staging buffer is never copied into it. */
+      var width = bitmap.width, height = bitmap.height;
+      if (width * height * 4 > Module._platform_texture_staging_bytes()) {
+        bitmap.close();
+        throw new Error(width + 'x' + height + ' is larger than the staging buffer');
+      }
+      var canvas = new OffscreenCanvas(width, height);
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      var data = ctx.getImageData(0, 0, width, height).data;
+      if (releaseTextures) {
+        await stagingReady;
+        // Early arrivals each get their own upload task when the buffer opens.
+        if (!failed) await new Promise(postLoadingTask);
+      }
+      if (failed) return;
+      var staging = Module._platform_texture_staging();
+      Module.HEAPU8.set(data, staging);
+      Module._platform_texture_ready(slot, width, height);
+      textureSettled(slot);
+    } catch (e) {
+      if (failed) return;
+      console.error(TEXTURES[slot] + ': ' + e);
+      textureSettled(slot);
+    }
+  }
+
+  /* Display. The page chooses the canvas format at startup: an
+     rgba16float canvas tagged display-p3 with extended range when this browser really configures
+     one, else the 8-bit sRGB canvas. The float canvas is used on every screen; what the screen can
+     show (HDR headroom, P3) is followed live and sent to the tone map, so the window can move
+     between an SDR and an HDR screen without a reload. On an SDR screen the canvas's tone
+     mapping is 'standard', on an HDR one 'extended' (platform_set_display).
+     ?hdr=0  the 8-bit sRGB canvas (tools/page_checks.js needs it);
+     ?hdr=1  the float canvas where the browser cannot report its configuration
+             (no getConfiguration);
+     ?headroom=N  the HDR peak over paper white, default 4: the web does not report it. 4 is
+             about 2,000 nits at a 500-nit paper white (Apple XDR panels and recent phones at
+             full brightness); a screen with less headroom cuts the brightest highlights flat.
+     The debug page (make DEBUG=1) also reads:
+     ?debug=1  the frame-rate and pass-timing readout. */
+  var requestedHeadroom = parseFloat(query.get('headroom')) || 4;
+  var headroom = 1;
+  var hdrScreen = matchMedia('(dynamic-range: high)');
+  var p3Screen = matchMedia('(color-gamut: p3)');
+  function displayLabel() {
+    if (!Module['floatCanvas']) return 'SDR';
+    return (hdrScreen.matches ? 'HDR ' + headroom + 'x' : 'SDR') + (p3Screen.matches ? ' · P3' : '');
+  }
+  function applyDisplay() {
+    if (ready) headroom = Module._platform_set_display(hdrScreen.matches ? requestedHeadroom : 1, p3Screen.matches ? 1 : 0);
+  }
+  hdrScreen.addEventListener('change', applyDisplay);
+  p3Screen.addEventListener('change', applyDisplay);
+  async function floatCanvasWorks() {
+    var force = query.get('hdr');
+    if (force === '0' || !navigator.gpu) return false;
+    var device;
+    try {
+      var adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) return false;
+      device = await adapter.requestDevice();
+      var context = new OffscreenCanvas(1, 1).getContext('webgpu');
+      context.configure({ device: device, format: 'rgba16float', colorSpace: 'display-p3',
+                          toneMapping: { mode: 'extended' }, alphaMode: 'opaque' });
+      /* A browser without the feature ignores the members it does not know; only the
+         configuration it reports back says what it took. */
+      if (!context.getConfiguration) return force === '1';
+      var c = context.getConfiguration();
+      return c.format === 'rgba16float' && c.colorSpace === 'display-p3' &&
+             !!c.toneMapping && c.toneMapping.mode === 'extended';
+    } catch (e) {
+      console.warn('float canvas: ' + e);
+      return false;
+    } finally {
+      if (device) device.destroy();
+    }
+  }
+
+  /* The quality level, fixed at start: 'phone' on a touch screen, else 'full'; ?quality=full or
+     ?quality=phone chooses it, to compare the two on one device. What each sets: GFX_QUALITY in
+     src/graphics/gfx.c. */
+  var QUALITY = query.get('quality') === 'full' || query.get('quality') === 'phone' ? query.get('quality')
+              : matchMedia('(pointer: coarse)').matches ? 'phone' : 'full';
+  if (QUALITY === 'phone') wind.checked = false; /* see WIND */
+  var floatCanvas = floatCanvasWorks();
+  Module = {
+    canvas: canvasEl,
+    'floatCanvas': false,
+    'quality': QUALITY,
+    /* debug */
+    'gpuTiming': DEBUG,
+    /* /debug */
+    preRun: [function () {
+      if (failed) return;
+      Module.addRunDependency('float-canvas');
+      floatCanvas.then(function (works) {
+        if (failed) return;
+        Module['floatCanvas'] = works;
+        Module.removeRunDependency('float-canvas');
+      });
+    }],
+    instantiateWasm: function (imports, receiveInstance) {
+      instantiateGarden(imports, receiveInstance);
+      return {}; // The asynchronous hook hands over the instance through the callback.
+    },
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.error(t); },
+    onRuntimeInitialized: function () {
+      if (failed) return; /* fetch no textures, start nothing */
+      ready = true;
+      applySound();
+      applyMusic();
+      applyDisplay();
+      requestAnimationFrame(followPlay);
+      textureProgress();
+      TEXTURES.forEach(function (name, slot) { loadTexture(slot); });
+      /* debug */
+      if (!DEBUG) return;
+      var captures = [];
+      Module['gpuCapture'] = function (groups) {
+        captures.push(groups);
+        if (captures.length > 24) captures.shift();
+      };
+      function passTimings() {
+        var passes = Object.create(null);
+        captures.forEach(function (groups) {
+          Object.keys(groups).forEach(function (label) {
+            (passes[label] || (passes[label] = [])).push(groups[label]);
+          });
+        });
+        Object.keys(passes).forEach(function (label) {
+          var values = passes[label].sort(function (a, b) { return a - b; });
+          var n = values.length;
+          passes[label] = { median: (values[Math.floor((n - 1) / 2)] + values[Math.floor(n / 2)]) / 2,
+                            p90: values[Math.ceil(0.9 * n) - 1], samples: n };
+        });
+        return passes;
+      }
+      window['crescentsGpuTimings'] = function () { return JSON.stringify(passTimings()); };
+      hud.hidden = false;
+      hudTimer = setInterval(function () {
+        if (failed) return;
+        var ms = Module._platform_frame_ms();
+        hud.textContent = ms > 0 ? (1000 / ms).toFixed(0) + ' fps · ' + ms.toFixed(1) + ' ms · GPU ' +
+                          Module._platform_gpu_ms().toFixed(0) + ' ms · K ' +
+                          Module._platform_shadow_k() + ' · ' + displayLabel() + ' · ' + QUALITY + ' ' +
+                          Module._platform_scene_target(0) + 'x' + Module._platform_scene_target(1) : '';
+        var passes = passTimings(), labels = Object.keys(passes);
+        if (labels.length) {
+          hud.append(document.createElement('br'), labels.map(function (label) {
+            var t = passes[label];
+            return label + ' ' + t.median.toFixed(2) + '/' + t.p90.toFixed(2);
+          }).join(' · ') + ' ms (median/p90)');
+        }
+      }, 500);
+      /* /debug */
+    },
+    'buildGarden': buildGarden,
+    'graphicsFailed': function (lost) {
+      fail(lost ? 'The browser lost its graphics device. Reload the page to return to the garden.'
+                : 'The browser could not start WebGPU. Check that hardware acceleration is available.');
+    },
+    onAbort: function (what) {
+      if (what) console.error(what);
+      fail('The garden stopped. Reload the page to try again.');
+    },
+  };
+  // Fetch the program alongside the runtime script. The hook reports any error.
+  var programDownload = downloadGarden();
+  programDownload.catch(function () {});
+  var runtime = document.createElement('script');
+  runtime.src = 'index.js';
+  runtime.onerror = function () {
+    fail('The garden could not load. Reload the page to try again.');
+  };
+  updateLoadingNote();
+  document.body.appendChild(runtime);
+}
+</script>
+</body>
+</html>

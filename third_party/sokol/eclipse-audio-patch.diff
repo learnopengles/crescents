@@ -1,0 +1,36 @@
+--- a/third_party/sokol/sokol_audio.h
++++ b/third_party/sokol/sokol_audio.h
+@@ -1814,19 +1814,27 @@
+ EM_JS(int, saudio_js_init, (int sample_rate, int num_channels, int buffer_size), {
+     Module._saudio_context = null;
+     Module._saudio_node = null;
++    /* ECLIPSE-PATCH BEGIN: the garden can run when Web Audio setup is refused. */
+     if (typeof AudioContext !== 'undefined') {
+-        Module._saudio_context = new AudioContext({
+-            sampleRate: sample_rate,
+-            latencyHint: 'interactive',
+-        });
++        try {
++            Module._saudio_context = new AudioContext({
++                sampleRate: sample_rate,
++                latencyHint: 'interactive',
++            });
++            Module._saudio_node = Module._saudio_context.createScriptProcessor(buffer_size, 0, num_channels);
++        } catch (error) {
++            if (Module._saudio_context) Module._saudio_context.close().catch(() => {});
++            Module._saudio_context = null;
++            console.warn('Web Audio is unavailable.');
++            return 0;
++        }
+     }
+     else {
+-        Module._saudio_context = null;
+         console.log('sokol_audio.h: no WebAudio support');
+     }
+     if (Module._saudio_context) {
+         console.log('sokol_audio.h: sample rate ', Module._saudio_context.sampleRate);
+-        Module._saudio_node = Module._saudio_context.createScriptProcessor(buffer_size, 0, num_channels);
++    /* ECLIPSE-PATCH END */
+         Module._saudio_node.onaudioprocess = (event) => {
+             const num_frames = event.outputBuffer.length;
+             const ptr = __saudio_emsc_pull(num_frames);

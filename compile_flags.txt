@@ -1,0 +1,4 @@
+-std=c17
+-Isrc
+-Ithird_party/sokol
+-Ibuild/generated

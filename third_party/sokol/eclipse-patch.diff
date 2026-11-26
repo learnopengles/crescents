@@ -1,0 +1,119 @@
+--- a/third_party/sokol/sokol_gfx.h
++++ b/third_party/sokol/sokol_gfx.h
+@@ -2365,6 +2365,9 @@
+     SG_PIXELFORMAT_ASTC_4x4_RGBA,
+     SG_PIXELFORMAT_ASTC_4x4_SRGBA,
+ 
++    /* ECLIPSE-PATCH BEGIN: WebGPU 16-bit depth attachments */
++    SG_PIXELFORMAT_DEPTH16,
++    /* ECLIPSE-PATCH END */
+     _SG_PIXELFORMAT_NUM,
+     _SG_PIXELFORMAT_FORCE_U32 = 0x7FFFFFFF
+ } sg_pixel_format;
+@@ -9027,6 +9030,11 @@
+ }
+ 
+ _SOKOL_PRIVATE bool _sg_is_depth_or_depth_stencil_format(sg_pixel_format fmt) {
++    /* ECLIPSE-PATCH BEGIN: classify 16-bit depth views */
++    if (SG_PIXELFORMAT_DEPTH16 == fmt) {
++        return true;
++    }
++    /* ECLIPSE-PATCH END */
+     return (SG_PIXELFORMAT_DEPTH == fmt) || (SG_PIXELFORMAT_DEPTH_STENCIL == fmt);
+ }
+ 
+@@ -9051,6 +9059,9 @@
+         case SG_PIXELFORMAT_R8UI:
+         case SG_PIXELFORMAT_R8SI:
+             return 1;
++        /* ECLIPSE-PATCH BEGIN: 16-bit depth texel size */
++        case SG_PIXELFORMAT_DEPTH16:
++        /* ECLIPSE-PATCH END */
+         case SG_PIXELFORMAT_R16:
+         case SG_PIXELFORMAT_R16SN:
+         case SG_PIXELFORMAT_R16UI:
+@@ -17832,6 +17843,9 @@
+         case SG_PIXELFORMAT_RGBA32UI:       return WGPUTextureFormat_RGBA32Uint;
+         case SG_PIXELFORMAT_RGBA32SI:       return WGPUTextureFormat_RGBA32Sint;
+         case SG_PIXELFORMAT_RGBA32F:        return WGPUTextureFormat_RGBA32Float;
++        /* ECLIPSE-PATCH BEGIN: WebGPU 16-bit depth format */
++        case SG_PIXELFORMAT_DEPTH16:        return WGPUTextureFormat_Depth16Unorm;
++        /* ECLIPSE-PATCH END */
+         case SG_PIXELFORMAT_DEPTH:          return WGPUTextureFormat_Depth32Float;
+         case SG_PIXELFORMAT_DEPTH_STENCIL:  return WGPUTextureFormat_Depth32FloatStencil8;
+         case SG_PIXELFORMAT_BC1_RGBA:       return WGPUTextureFormat_BC1RGBAUnorm;
+@@ -18053,6 +18067,9 @@
+         _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RGBA8SN]);
+     }
+ 
++    /* ECLIPSE-PATCH BEGIN: WebGPU 16-bit depth attachment capabilities */
++    _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH16]);
++    /* ECLIPSE-PATCH END */
+     _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH]);
+     _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH_STENCIL]);
+ 
+@@ -19503,6 +19520,11 @@
+             wgpu_pass_desc.depthStencilAttachment = &wgpu_ds_att;
+         }
+     }
++    /* ECLIPSE-PATCH BEGIN: attach the debug timestamps before opening the pass */
++    #if defined(ECLIPSE_GPU_TIMER)
++    wgpu_pass_desc.timestampWrites = gpu_timer_pass(_sg.wgpu.dev, pass->label);
++    #endif
++    /* ECLIPSE-PATCH END */
+     _sg.wgpu.rpass_enc = wgpuCommandEncoderBeginRenderPass(_sg.wgpu.cmd_enc, &wgpu_pass_desc);
+     SOKOL_ASSERT(_sg.wgpu.rpass_enc);
+ 
+@@ -19552,6 +19574,11 @@
+         return;
+     }
+     _sg_wgpu_uniform_system_on_commit();
++    /* ECLIPSE-PATCH BEGIN: encode the debug readback in the frame's command buffer */
++    #if defined(ECLIPSE_GPU_TIMER)
++    gpu_timer_resolve(_sg.wgpu.cmd_enc);
++    #endif
++    /* ECLIPSE-PATCH END */
+     _SG_STRUCT(WGPUCommandBufferDescriptor, cmd_buf_desc);
+     WGPUCommandBuffer wgpu_cmd_buf = wgpuCommandEncoderFinish(_sg.wgpu.cmd_enc, &cmd_buf_desc);
+     SOKOL_ASSERT(wgpu_cmd_buf);
+@@ -19559,6 +19586,11 @@
+     _sg.wgpu.cmd_enc = 0;
+     wgpuQueueSubmit(_sg.wgpu.queue, 1, &wgpu_cmd_buf);
+     wgpuCommandBufferRelease(wgpu_cmd_buf);
++    /* ECLIPSE-PATCH BEGIN: request mapping after the copy has been submitted */
++    #if defined(ECLIPSE_GPU_TIMER)
++    gpu_timer_submitted();
++    #endif
++    /* ECLIPSE-PATCH END */
+ }
+ 
+ _SOKOL_PRIVATE void _sg_wgpu_apply_viewport(int x, int y, int w, int h, bool origin_top_left) {
+@@ -19596,6 +19628,28 @@
+         wgpuRenderPassEncoderSetBlendConstant(_sg.wgpu.rpass_enc, &pip->wgpu.blend_color);
+         wgpuRenderPassEncoderSetStencilReference(_sg.wgpu.rpass_enc, pip->cmn.stencil.ref);
+     }
++    /* ECLIPSE-PATCH BEGIN: set the empty view/sampler bindgroup of a shader
++       that binds no views or samplers. Its pipeline layout still has that
++       (empty) group 1, WebGPU requires every group of the layout to be set
++       before a draw (Safari enforces it), and sg_apply_bindings may not be
++       called with nothing to bind. The bindgroups cache is cleared at each
++       pass begin, so this sets the group once per pass and pipeline. */
++    {
++        const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
++        bool binds_any = false;
++        for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
++            binds_any |= shd->cmn.views[i].stage != SG_SHADERSTAGE_NONE;
++        }
++        for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
++            binds_any |= shd->cmn.samplers[i].stage != SG_SHADERSTAGE_NONE;
++        }
++        if (!binds_any) {
++            _SG_STRUCT(_sg_bindings_ptrs_t, bnd);
++            bnd.pip = pip;
++            _sg_wgpu_apply_bindings_bindgroup(&bnd);
++        }
++    }
++    /* ECLIPSE-PATCH END */
+ }
+ 
+ _SOKOL_PRIVATE bool _sg_wgpu_apply_bindings(_sg_bindings_ptrs_t* bnd) {
