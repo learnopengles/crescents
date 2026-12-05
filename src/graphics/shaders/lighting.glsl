@@ -84,7 +84,9 @@ float ggx_lobe(vec3 n, vec3 v, vec3 l, float roughness, float f0) {
     float dist = a2 / (SKY_PI * q * q);
     float k = 0.5 * a;
     float g = nl / (nl * (1.0 - k) + k) * nv / (nv * (1.0 - k) + k);
-    float fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    /* Rounding can put v.h just above 1; pow of a negative base is NaN in D3D's HLSL
+       (Windows), and the glare spreads one such pixel into a black square. */
+    float fresnel = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
     return dist * g * fresnel / (4.0 * nv);
 }
 
